@@ -1,0 +1,63 @@
+{
+  "upstream": "https://orders.internal.example",
+  "header": "X-API-Key",
+  "plans": {
+    "free": {
+      "rate_per_minute": 30,
+      "burst": 5,
+      "daily_quota": 100
+    },
+    "pro": {
+      "rate_per_minute": 120,
+      "burst": 20,
+      "daily_quota": null
+    }
+  },
+  "keys": [
+    {
+      "id": "acme-prod",
+      "owner": "Acme Retail",
+      "key_sha256": "371d61bc30352a7fb6f01d5e7a80316faf4ea5dd368bdad387907b6cc64e88df",
+      "plan": "pro"
+    },
+    {
+      "id": "beta-trial",
+      "owner": "Beta Labs",
+      "key_sha256": "89d73bed51dc02583bdc430fd44e5d38cd047da061de1d5c9c9a0705a4b3b7e1",
+      "plan": "free",
+      "routes": [
+        "/v1/orders"
+      ]
+    },
+    {
+      "id": "old-partner",
+      "owner": "Old Partner",
+      "key_sha256": "f05bf63b34b88cfcce5da527f13187246c949f7a61c1ac54038dfb4be5c3e86d",
+      "plan": "free",
+      "enabled": false
+    }
+  ],
+  "routes": [
+    {
+      "prefix": "/v1/orders",
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "prefix": "/v1/products",
+      "methods": [
+        "GET"
+      ]
+    }
+  ],
+  "max_body_bytes": 65536,
+  "upstream_timeout_seconds": 5,
+  "alerts": {
+    "auth_failures": 10,
+    "auth_window_seconds": 60,
+    "ban_seconds": 300,
+    "rate_limited_alert_after": 20
+  }
+}
