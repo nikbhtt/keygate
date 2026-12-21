@@ -5,6 +5,7 @@ from __future__ import annotations
 import hmac
 import time
 import uuid
+from urllib.parse import unquote
 from datetime import datetime, timezone
 
 import httpx
@@ -14,6 +15,24 @@ from fastapi.responses import JSONResponse, Response
 from .config import Config, hash_key
 from .limiter import Limiter, WindowCounter
 from .logs import JsonlSink, redact_query
+
+def unsafe_path(path: str) -> str:
+    """Return why a request path must be refused before the allowlist check, or "" if it is safe.
+
+    The allowlist compares prefixes of the path as received, but the upstream URL is built by httpx, which
+    removes dot segments: /v1/orders/../admin would pass a /v1/orders check and reach /v1/admin. So any dot
+    segment, empty segment, backslash or control character is refused, also after one more round of
+    percent-decoding (a double-encoded %252e%252e reaches the upstream as %2e%2e, which it may decode)."""
+    for candidate in (path, unquote(path)):
+        if any(ord(c) < 32 or c in "\\\x7f" for c in candidate):
+            return "control character or backslash in path"
+        segments = candidate.split("/")[1:]
+        if any(seg in (".", "..") for seg in segments):
+            return "dot segment in path"
+        if any(seg == "" for seg in segments[:-1]):
+            return "empty segment in path"
+    return ""
+
 
 HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
               "transfer-encoding", "upgrade", "host", "content-length"}
@@ -102,6 +121,9 @@ def create_app(cfg: Config, *, log: JsonlSink | None = None, alerts: JsonlSink |
             return err(401, "missing or invalid API key", "disabled key" if key else "bad key")
         rec["key_id"] = key.id
 
+        why = unsafe_path(upath)
+        if why:
+            return err(400, "invalid path", why)
         if not route_allowed(request.method, upath, key):
             return err(404, "no such route", "route not allowed")
 
