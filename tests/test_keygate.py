@@ -191,3 +191,21 @@ def test_demo_day_end_to_end(tmp_path, capsys):
     raw = (tmp_path / "requests.jsonl").read_text()
     assert "demo-" not in raw  # no API key ever reaches the log
     assert "# Gateway report" in (tmp_path / "report.md").read_text()
+
+
+@pytest.mark.parametrize("path", ["/v1/orders/%2e%2e/admin/keys", "/v1/orders/..%2fadmin", "/v1/orders/.%2E/admin",
+                                  "/v1/orders/%252e%252e/admin", "/v1/orders/%2e/x", "/v1/orders//x",
+                                  "/v1/orders/%5c..%5cadmin"])
+def test_dot_segments_cannot_escape_route_allowlist(path):
+    # reported 21 Dec 2026: the prefix check saw /v1/orders/../admin, httpx then sent /v1/admin upstream
+    app, _, seen = make()
+    (r,) = call(app, get(path, key=KEY2))
+    assert r.status_code == 400 and r.json()["error"] == "invalid path"
+    assert seen == []
+
+
+def test_normal_nested_paths_still_proxied():
+    app, _, seen = make()
+    r1, r2 = call(app, get("/v1/orders/123/items/", key=KEY2), get("/v1/orders/a.b..c", key=KEY2))
+    assert r1.status_code == 200 and r2.status_code == 200
+    assert [s.url.path for s in seen] == ["/v1/orders/123/items/", "/v1/orders/a.b..c"]
