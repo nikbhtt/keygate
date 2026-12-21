@@ -91,7 +91,7 @@ A config with a plaintext key in `key_sha256` is rejected at load time.
   but httpx removes dot segments when it builds the upstream URL, so a key limited to `/v1/orders` could
   request `/v1/orders/%2e%2e/admin` and reach `/v1/admin`. Paths with dot segments, empty segments,
   backslashes or control characters (also after one more round of percent-decoding) are now refused with
-  400 before the allowlist check. Reported privately by an outside researcher; thank you.
+  400 before the allowlist check. Reported privately by Rein; thank you.
 
 ## Tests
 
