@@ -85,12 +85,21 @@ the request log (a test checks this).
 
 A config with a plaintext key in `key_sha256` is rejected at load time.
 
+## Security fixes
+
+* **21 Dec 2026, route allowlist bypass with dot segments.** The allowlist compared the path as received,
+  but httpx removes dot segments when it builds the upstream URL, so a key limited to `/v1/orders` could
+  request `/v1/orders/%2e%2e/admin` and reach `/v1/admin`. Paths with dot segments, empty segments,
+  backslashes or control characters (also after one more round of percent-decoding) are now refused with
+  400 before the allowlist check. Reported privately by an outside researcher; thank you.
+
 ## Tests
 
-`pytest -q` runs 12 tests: key generation and config validation, token bucket burst and refill, daily quota
+`pytest -q` runs 20 test cases: key generation and config validation, token bucket burst and refill, daily quota
 roll-over, proxying without leaking the key upstream, 401 for missing, wrong and revoked keys, route allowlists
 per method and per key, 429 with `Retry-After` and a single alert, IP blocking and its expiry, body size and
-upstream 502/504, query redaction in logs, the report, and the full demo day end to end.
+upstream 502/504, query redaction in logs, the report, the full demo day end to end, and path traversal
+attempts (`..`, `%2e%2e`, double-encoded and backslash forms) that must never reach the upstream.
 
 ## Limits
 
